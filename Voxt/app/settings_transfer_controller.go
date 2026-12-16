@@ -33,7 +33,7 @@ type transferController struct {
 	cancel                          context.CancelFunc
 	cancelOperation                 context.CancelFunc
 	generation                      int
-	queued                          bool
+	queued, stopPending             bool
 	mappings                        map[string]appctx.App
 }
 
@@ -165,6 +165,9 @@ func (a *app) manageTransfer(in settingsTransferIntent) {
 	if x.busy || a.moving || a.erasing {
 		return
 	}
+	if x.stopPending && in.Op != "open" && in.Op != "close" && in.Op != "stop" {
+		return
+	}
 	x.defaults()
 	switch in.Op {
 	case "open":
@@ -172,12 +175,15 @@ func (a *app) manageTransfer(in settingsTransferIntent) {
 		if len(a.aeCatalog.apps) == 0 && a.helperReady() {
 			a.loadApps()
 		}
-		if !x.loaded {
+		if !x.loaded && !x.stopPending {
 			a.loadTransferPreferences()
 		}
 	case "close", "cancel":
 		x.clearDraft()
 		x.expanded = in.Op == "cancel"
+		if x.stopPending || (!x.loaded && x.warning) {
+			return
+		}
 		x.warning = false
 		x.status = ""
 		if x.queued {

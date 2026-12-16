@@ -108,8 +108,9 @@ func TestSettingsTransferPeerCycle(t *testing.T) {
 		}
 	}
 	for _, a := range []*app{left, right} {
+		account := a.transferUI.config.Account
 		action(a, "stop")
-		if a.transferUI.config.Enabled || keys[a.transferUI.config.Account].value != "" {
+		if a.transferUI.config.Enabled || a.transferUI.config.Account != "" || keys[account] == nil || keys[account].value != "" {
 			t.Fatal("stored password survived stop")
 		}
 	}

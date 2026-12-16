@@ -30,7 +30,8 @@ Use a new folder outside the Voxt data directory. Keep the live SQLite database,
 1. Start with **Send only** on one computer and **Receive only** on the other. Select the same categories and enter the same password on each. A password is required for folder sync.
 2. Use **Review sync** for a single exchange. For ongoing changes choose **Set up automatic sync**, inspect the preview and confirm. The desktop app saves the sync password in the system credential store. It checks for changes after three quiet seconds while running. Folder propagation can take longer.
 3. Verify a test edit in the receiving app before enabling **Two-way sync**. Independent changes can merge. For a conflict, review the local and incoming versions, select a value and confirm. A conflicting file copy or an older revision can stop the exchange. Keep both copies while checking the folder.
-4. **Turn off sync** on each device to stop automatic updates. Ignoring a device here only filters its file on this computer. To remove access, change the folder permissions and set up a new folder with a new password.
+4. **Turn off sync** on each device to stop automatic updates. If saving preferences or removing the password fails, keep Voxt open, unlock the credential store and choose **Retry turning off sync**. Do this before restarting. A device that could neither save the change nor revoke its password may resume syncing.
+5. Ignoring a device here only filters its file on this computer. To remove access, change the folder permissions and set up a new folder with a new password.
 
 A local recovery key lives alongside the private recovery data. Protect that directory as you would the rest of the library. Anyone with access to both the shared files and their password can read and write snapshots. Keep a separate backup before upgrading an older database. A client that upgrades a database can make it unreadable to older clients.
 

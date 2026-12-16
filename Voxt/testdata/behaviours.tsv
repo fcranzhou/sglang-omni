@@ -226,6 +226,7 @@ Chinese settings conflict and restore controls	L	TestSettingsTransferChineseRevi
 Encrypted settings exchange between clients	L	TestSettingsTransferClientExchange	none
 Folder sync, device selection and conflict review	L	TestSettingsTransferPeerCycle	A live cloud provider is checked separately
 Restart and removal of a saved sync password	L	TestSettingsTransferAuto	none
+Failed preference writes and password removal when disabling sync	L	TestSettingsTransferStopFailures	none
 Locked credential store leaves both sides unchanged	L	TestSettingsTransferLockedStore	none
 Storage operations and sync exclude each other	L	TestSettingsTransferStorageInterlock	none
 Shared folder and local library stay separate	L	TestSyncSeparationSurvivesStorageMoves	none

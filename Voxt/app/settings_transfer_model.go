@@ -163,7 +163,7 @@ func (a *app) transferViewState() *settingsTransferViewState {
 		return nil
 	}
 	s := &settingsTransferViewState{Expanded: x.expanded, Busy: x.busy, Warning: x.warning, Enabled: x.config.Enabled, Status: x.status,
-		Last: x.last, Folder: x.config.Folder, Mode: transferModeLabel(x.config.Mode), Selected: len(x.config.Sections) > 0}
+		RetryStop: x.stopPending, Last: x.last, Folder: x.config.Folder, Mode: transferModeLabel(x.config.Mode), Selected: len(x.config.Sections) > 0}
 	if s.Status == "" {
 		if s.Enabled {
 			s.Status = i18n.T("Encrypted sync is on.")

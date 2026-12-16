@@ -19,6 +19,7 @@ type transferChangeView struct {
 }
 
 type settingsTransferViewState struct {
+	RetryStop                                                                 bool
 	Expanded, Busy, Enabled, Warning, Review, CanApply, IsSync, NeedsPassword bool
 	Status, Folder, Mode, Device, Last, Summary, Source, Page, Confirm        string
 	Sections, Devices                                                         []transferToggleView

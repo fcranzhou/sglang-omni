@@ -138,12 +138,37 @@ func SavePreferences(db string, p PreferencesFile) error {
 	return locked(db, func(dir string, key []byte) error { return savePrivate(dir, "preferences", key, p) })
 }
 
+// PauseAccount is a last resort if both the preferences lock and the OS
+// credential store are unavailable. It can only disable the current account.
+func PauseAccount(db, account string) error {
+	if !validDevice(account) {
+		return errors.New("invalid sync account")
+	}
+	dir := stateDir(db)
+	if err := privateFolder(dir); err != nil {
+		return err
+	}
+	return atomicWrite(filepath.Join(dir, "pause"), []byte(digest([]byte(account))))
+}
+
 func LoadPreferences(db string) (PreferencesFile, error) {
 	var p PreferencesFile
 	if _, err := os.Lstat(filepath.Join(stateDir(db), "preferences")); errors.Is(err, os.ErrNotExist) {
 		return p, nil
 	}
-	err := locked(db, func(dir string, key []byte) error { return loadPrivate(dir, "preferences", key, &p) })
+	err := locked(db, func(dir string, key []byte) error {
+		if err := loadPrivate(dir, "preferences", key, &p); err != nil || !p.Enabled {
+			return err
+		}
+		b, err := readBounded(filepath.Join(dir, "pause"), 128)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err == nil && string(b) == digest([]byte(p.Account)) {
+			p.Enabled = false
+		}
+		return err
+	})
 	return p, err
 }
 

@@ -40,6 +40,12 @@ func transferSettings(c *ui.Context, s *settingsTransferViewState, actions setti
 			send("close", "", "")
 		}
 	})
+	if s.RetryStop {
+		if ui.Button(c.Key("xf-retry-stop"), i18n.T("Retry turning off sync")).Disabled(s.Busy).Clicked() {
+			send("stop", "", "")
+		}
+		return
+	}
 	if s.Last != "" {
 		caption(c, s.Last)
 	}

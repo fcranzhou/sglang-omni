@@ -33,29 +33,40 @@ func (a *app) loadTransferPreferences() {
 	db := a.transferPath()
 	a.async(func() {
 		p, err := transfer.LoadPreferences(db)
+		loaded := err == nil
+		stopping := loaded && !p.Enabled && p.Account != ""
 		var pass []byte
 		if err == nil && p.Enabled {
 			var encoded string
 			encoded, err = transferSecret(p.Account).Get()
-			if err == nil {
+			if err == nil && encoded == "" {
+				// The password was revoked even though saving "off" failed.
+				stopping = true
+			} else if err == nil {
 				pass, err = base64.StdEncoding.DecodeString(encoded)
+				if err == nil && len(pass) < 8 {
+					err = transfer.ErrPassword
+				}
 			}
-			if err == nil && len(pass) < 8 {
-				err = transfer.ErrPassword
-			}
+		}
+		if stopping {
+			p, err = stopAutomaticSync(db, p)
 		}
 		a.post(func() {
 			if x.generation != n {
 				clear(pass)
 				return
 			}
-			x.loaded = true
+			x.loaded = loaded && (err == nil || stopping)
 			x.config = p
 			x.mappings = maps.Clone(p.Mappings)
 			x.defaults()
+			if stopping {
+				x.finishStop(p, err)
+				return
+			}
 			x.message("", err)
 			if err != nil {
-				x.config.Enabled = false
 				clear(pass)
 				return
 			}
@@ -129,7 +140,7 @@ func (a *app) startTransferWatch() {
 
 func (a *app) transferTick() {
 	x := &a.transferUI
-	if !x.config.Enabled {
+	if !x.config.Enabled || x.stopPending || len(x.password) == 0 {
 		return
 	}
 	if x.busy || x.draft != nil || a.moving || a.erasing || a.dv.importing {
@@ -248,6 +259,7 @@ func (a *app) performSync(draft transferDraft, automatic bool) {
 				return
 			}
 			if draft.kind == "enable" {
+				x.loaded = true
 				x.config = cfg
 				x.password = slices.Clone(draft.pass)
 				a.startTransferWatch()
@@ -272,21 +284,52 @@ func (a *app) performSync(draft transferDraft, automatic bool) {
 	})
 }
 
+// Each operation can stop automatic sync independently. Keep the account
+// reference until deletion succeeds so a locked store can be retried.
+func stopAutomaticSync(db string, cfg transfer.PreferencesFile) (transfer.PreferencesFile, error) {
+	off := cfg
+	off.Enabled = false
+	var revoke error
+	if cfg.Account != "" {
+		revoke = transferSecret(cfg.Account).Delete()
+		if revoke == nil {
+			off.Account = ""
+		}
+	}
+	if err := transfer.SavePreferences(db, off); err != nil {
+		if revoke != nil && cfg.Enabled {
+			err = errors.Join(err, transfer.PauseAccount(db, cfg.Account))
+		}
+		return cfg, errors.Join(err, revoke)
+	}
+	return off, revoke
+}
+
+func (x *transferController) finishStop(saved transfer.PreferencesFile, err error) {
+	x.config = saved
+	x.stopPending = err != nil
+	x.message(i18n.T("Automatic sync is off. Shared files were kept."), err)
+	if err != nil {
+		x.status = i18n.T("Sync is off. Retry removing the saved password.")
+		if saved.Enabled {
+			x.status = i18n.T("Sync is paused. Retry before restart because automatic sync may resume.")
+		}
+	}
+}
+
 func (a *app) disableTransfer() {
 	x := &a.transferUI
 	cfg := x.config
-	cfg.Enabled = false
 	db := a.transferPath()
 	a.stopTransferWatch()
+	n := x.generation
 	x.busy = true
 	a.async(func() {
-		err := transfer.SavePreferences(db, cfg)
-		if err == nil && cfg.Account != "" {
-			err = transferSecret(cfg.Account).Delete()
-		}
+		saved, err := stopAutomaticSync(db, cfg)
 		a.post(func() {
-			x.config = cfg
-			x.message(i18n.T("Automatic sync is off. Shared files were kept."), err)
+			if x.generation == n {
+				x.finishStop(saved, err)
+			}
 		})
 	})
 }
