@@ -222,3 +222,4 @@ Meeting voiceprint consent	L	TestVoiceMatchingRequiresConsent	Native confirmatio
 Meeting voiceprint matching	L	TestVoiceMatchingReprocess	Similar voices may merge and one speaker can still get multiple labels
 Meeting voiceprint matching on track failure	L	TestVoiceMatchingTrackFailure	none
 Encrypted Rewrite prompt export and read-only comparison	L	TestSettingsCLIRewrite	none
+Apply or undo a reviewed Rewrite prompt	L	TestSettingsCLIReviewedWrite	none
