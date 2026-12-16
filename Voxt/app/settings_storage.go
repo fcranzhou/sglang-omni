@@ -70,7 +70,7 @@ func storageSettings(c *ui.Context, state settingsStorageViewState, actions sett
 	modelFolderRows(c, state, actions, open)
 
 	sectionTitle(c, i18n.T("Full library backup and restore"))
-	settingRow(c, "st-library", i18n.T("Entire library"), i18n.T("The file contains unencrypted history, meetings and settings. Import replaces this library and restarts Voxt."), func() {
+	settingRowNote(c, "st-library", i18n.T("Entire library"), i18n.T("The file contains unencrypted history, meetings and settings. Import replaces this library and restarts Voxt."), func() {
 		if ui.Button(c.Key("st-export"), i18n.T("Export…")).Clicked() {
 			actions.exportLibrary()
 		}

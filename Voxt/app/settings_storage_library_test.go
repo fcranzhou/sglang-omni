@@ -21,6 +21,9 @@ func TestStorageLibraryExportImport(t *testing.T) {
 	defer func() { chooseExportFile, chooseLibraryFile, appRelaunch = oldSave, oldOpen, oldRelaunch }()
 	a.navigate("/settings/storage")
 	frames(tt)
+	if !has(tt, "The file contains unencrypted history, meetings and settings. Import replaces this library and restarts Voxt.") {
+		t.Fatal("missing privacy notice before exporting the full library")
+	}
 
 	click(t, tt, "Export…")
 	if _, err := os.Stat(file); err != nil {
