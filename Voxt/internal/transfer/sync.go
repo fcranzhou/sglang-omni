@@ -70,12 +70,12 @@ func projectedPath(path string) (string, error) {
 // CheckMove rejects moving the entire private library into the shared
 // folder, including through a symlink, before any file is copied.
 func CheckMove(target, folder string) error {
+	to, err := projectedPath(target)
+	if err != nil || !separateFromKeys(to) {
+		return errors.Join(ErrFolder, err)
+	}
 	if folder == "" {
 		return nil
-	}
-	to, err := projectedPath(target)
-	if err != nil {
-		return errors.Join(ErrFolder, err)
 	}
 	shared, err := projectedPath(folder)
 	if err != nil || !disjoint(to, shared) {
@@ -108,7 +108,7 @@ func checkedFolder(db, folder string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !disjoint(local, folder) {
+	if !disjoint(local, folder) || !separateFromKeys(folder) || !separateFromKeys(local) {
 		return "", ErrFolder
 	}
 	return folder, nil

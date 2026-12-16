@@ -234,7 +234,7 @@ func replaceLibrary(ctx context.Context, dir, staged string, want []byte) error 
 		return err
 	}
 	// Never let an old sync identity publish a mass deletion after a
-	// library replacement. Retain encrypted rollback history with its key.
+	// library replacement. Retain encrypted rollback history and its key reference.
 	state := filepath.Join(dir, ".voxt-sync")
 	archived := before + "." + stamp + ".sync"
 	moved := false

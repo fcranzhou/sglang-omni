@@ -26,6 +26,8 @@ func transferError(err error) string {
 		return i18n.T("Another transfer is in progress. Try again shortly.")
 	case errors.Is(err, transfer.ErrLegacyUndo):
 		return i18n.T("This older restore point cannot be undone safely. No changes were made.")
+	case errors.Is(err, transfer.ErrRecoveryKey):
+		return i18n.T("Cannot open the local recovery key. Check this user’s VoxtRecovery folder and permissions.")
 	case errors.Is(err, transfer.ErrFork):
 		return i18n.T("A conflicting device file was found. Keep both copies and check the cloud folder.")
 	case errors.Is(err, transfer.ErrProfile):

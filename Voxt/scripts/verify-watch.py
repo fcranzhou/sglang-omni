@@ -43,11 +43,7 @@ def until(predicate, message, wait=40):
 
 @contextlib.contextmanager
 def watching(cli, db, options, log):
-    env = os.environ.copy()
-    env.update(
-        HOME=str(db.parent), APPDATA=str(db.parent), XDG_CONFIG_HOME=str(db.parent)
-    )
-    env.pop("MYGO_SQLITE_LIBRARY", None)
+    env = utils["client_environment"](db)
     with log.open("wb") as out, log.with_suffix(".err").open("wb") as stderr:
         args = [cli, "sync", "--db", db, *options, "--password-file", "-", "--watch"]
         p = subprocess.Popen(

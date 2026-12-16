@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/sgl-project/sglang-omni/Voxt/internal/store/sqlitestore"
@@ -70,27 +69,9 @@ func locked(db string, fn func(dir string, key []byte) error) (err error) {
 	if err = lockFile(f); err != nil {
 		return fmt.Errorf("%w: %w", ErrBusy, err)
 	}
-	path := filepath.Join(dir, "device.key")
-	key, err := readBounded(path, 32)
-	if errors.Is(err, os.ErrNotExist) {
-		entries, e := os.ReadDir(dir)
-		if e != nil {
-			return e
-		}
-		for _, entry := range entries {
-			if entry.Name() != "lock" && !strings.HasPrefix(entry.Name(), ".voxt-write-") {
-				return errors.New("private recovery key is missing")
-			}
-		}
-		key = make([]byte, 32)
-		rand.Read(key)
-		err = atomicWrite(path, key)
-	}
+	key, err := recoveryKey(dir)
 	if err != nil {
 		return err
-	}
-	if len(key) != 32 {
-		return errors.New("invalid recovery key")
 	}
 	defer clear(key)
 	return fn(dir, key)

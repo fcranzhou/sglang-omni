@@ -48,6 +48,10 @@ func invoke(t *testing.T, input string, argv ...string) string {
 }
 
 func TestCLIReviewEncryptedAndRollback(t *testing.T) {
+	home := t.TempDir()
+	for _, name := range []string{"HOME", "APPDATA", "XDG_CONFIG_HOME"} {
+		t.Setenv(name, home)
+	}
 	from := clientDB(t, t.TempDir(), "incoming")
 	to := clientDB(t, t.TempDir(), "original")
 	file := filepath.Join(t.TempDir(), "settings.voxtsettings")

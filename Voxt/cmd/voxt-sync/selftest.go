@@ -26,6 +26,20 @@ func selfTest(ctx context.Context, out io.Writer) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
+	// Keep the synthetic recovery keys in their own disposable user profile.
+	for _, name := range []string{"HOME", "APPDATA", "XDG_CONFIG_HOME"} {
+		value, ok := os.LookupEnv(name)
+		if err := os.Setenv(name, filepath.Join(dir, "profile")); err != nil {
+			return err
+		}
+		defer func() {
+			if ok {
+				err = errors.Join(err, os.Setenv(name, value))
+			} else {
+				err = errors.Join(err, os.Unsetenv(name))
+			}
+		}()
+	}
 	source, err := sample(ctx, filepath.Join(dir, "source"), "source-mic", "source prompt")
 	if err != nil {
 		return fmt.Errorf("create source: %w", err)

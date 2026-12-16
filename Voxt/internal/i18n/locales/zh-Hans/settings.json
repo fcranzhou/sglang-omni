@@ -547,6 +547,7 @@
   "Restart to replace history, meetings, dictionaries, snippets and shared settings. Device, privacy and provider settings stay local. Sync will stop. A backup is kept as %s. To preserve your history, use Import settings.": "重启后会替换历史、会议、词典、文本片段和共享设置，保留本机设备、隐私和服务配置。自动同步会停止。原资料库备份为 %s。想保留本机历史，请使用“导入设置”。",
   "Kept because this item changed later or is in use.": "此项后来有修改或正在使用，已保留。",
   "This older restore point cannot be undone safely. No changes were made.": "无法安全撤销此旧版恢复点，未做更改。",
+  "Cannot open the local recovery key. Check this user’s VoxtRecovery folder and permissions.": "无法读取本机恢复密钥。请检查当前用户的 VoxtRecovery 文件夹和访问权限。",
   "Undo selected changes · %s": "撤销所选更改 · %s",
   "Undo selected changes": "撤销所选更改",
   "Review undo": "预览撤销",

@@ -193,12 +193,16 @@ def records(path):
         return cfg, terms, protected
 
 
-def call(cli, db, op, *options, password="", fail=False):
+def client_environment(db):
     env = os.environ.copy()
-    env.update(
-        HOME=str(db.parent), APPDATA=str(db.parent), XDG_CONFIG_HOME=str(db.parent)
-    )
+    home = str(db.parent.with_name(db.parent.name + "-home"))
+    env.update(HOME=home, APPDATA=home, XDG_CONFIG_HOME=home)
     env.pop("MYGO_SQLITE_LIBRARY", None)
+    return env
+
+
+def call(cli, db, op, *options, password="", fail=False):
+    env = client_environment(db)
     args = [cli, op, "--db", db, *options]
     if password:
         args += ["--password-file", "-"]

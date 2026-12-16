@@ -33,7 +33,9 @@ Use a new folder outside the Voxt data directory. Keep the live SQLite database,
 4. **Turn off sync** on each device to stop automatic updates. If saving preferences or removing the password fails, keep Voxt open, unlock the credential store and choose **Retry turning off sync**. Do this before restarting. A device that could neither save the change nor revoke its password may resume syncing.
 5. Ignoring a device here only filters its file on this computer. To remove access, change the folder permissions and set up a new folder with a new password.
 
-A local recovery key lives alongside the private recovery data. Protect that directory as you would the rest of the library. Anyone with access to both the shared files and their password can read and write snapshots. Keep a separate backup before upgrading an older database. A client that upgrades a database can make it unreadable to older clients.
+Voxt stores each local recovery key separately under `VoxtRecovery` in the user's configuration directory. On macOS and Linux the directory and key files are restricted to their owner. On Windows the key is protected with the current user's DPAPI credentials. The library contains only a random reference. Keep the recovery directory out of shared storage. A process with access to your account can still read your data.
+
+The first use migrates an older `device.key` and checks the saved copy before removing the original. Keep a protected backup before upgrading. If a key goes missing, restore it from a trusted backup. Voxt will not generate a replacement over existing history. Anyone with both the shared files and the sync password can read and write snapshots.
 
 ## Command line and verification
 
