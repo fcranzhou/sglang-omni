@@ -128,3 +128,5 @@ local speaker
 meeting speaker
 providers speaker
 speakerrt speaker
+transfer settings
+transfer store/sqlitestore
