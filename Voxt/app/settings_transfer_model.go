@@ -206,8 +206,14 @@ func (a *app) transferViewState() *settingsTransferViewState {
 	s.Confirm = i18n.T("Apply settings")
 	switch d.kind {
 	case "restore":
-		s.Source = i18n.T("Undo selected changes · %s", d.id)
 		s.Confirm = i18n.T("Undo selected changes")
+		s.Source = s.Confirm
+		for _, point := range s.History {
+			if point.Key == d.id {
+				s.Source = i18n.T("Undo selected changes · %s", point.Title)
+				break
+			}
+		}
 	case "import":
 		s.Source = i18n.T("%s · %s · settings v%d · database v%d", d.file, d.document.SourcePlatform, d.document.SettingsVersion, d.document.DatabaseVersion)
 		if d.unencrypted {

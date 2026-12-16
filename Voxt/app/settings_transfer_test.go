@@ -102,6 +102,10 @@ func TestSettingsTransferUI(t *testing.T) {
 	if a.transferUI.draft == nil {
 		t.Fatal("review did not open", a.transferUI.status)
 	}
+	review := a.transferViewState()
+	if len(review.History) != 1 || !strings.Contains(review.Source, review.History[0].Title) || strings.Contains(review.Source, ".undo") {
+		t.Fatal("review must identify the selected restore point by local time")
+	}
 	frames(tt)
 	transferFrame(t, tt, "restore")
 	click(t, tt, "Undo selected changes")
