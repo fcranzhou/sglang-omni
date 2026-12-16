@@ -22,6 +22,8 @@ func transferError(err error) string {
 		return i18n.T("The data changed. Open a fresh preview before applying.")
 	case errors.Is(err, transfer.ErrBusy):
 		return i18n.T("Another transfer is in progress. Try again shortly.")
+	case errors.Is(err, transfer.ErrLegacyUndo):
+		return i18n.T("This older restore point cannot be undone safely. No changes were made.")
 	case errors.Is(err, transfer.ErrFork):
 		return i18n.T("A conflicting device file was found. Keep both copies and check the cloud folder.")
 	case errors.Is(err, transfer.ErrProfile):
@@ -91,6 +93,8 @@ func transferActionLabel(action string) string {
 func transferReason(s string) string {
 	name, rest, _ := strings.Cut(s, " ")
 	switch name {
+	case "edited-later":
+		return i18n.T("Kept because this item changed later or is in use.")
 	case "ambiguous-name", "name-taken":
 		return i18n.T("More than one item has this name. Rename one to continue.")
 	case "requires-newer-version", "newer-cleanup":
@@ -198,8 +202,8 @@ func (a *app) transferViewState() *settingsTransferViewState {
 	s.Confirm = i18n.T("Apply settings")
 	switch d.kind {
 	case "restore":
-		s.Source = i18n.T("Restore local version · %s", d.id)
-		s.Confirm = i18n.T("Restore this version")
+		s.Source = i18n.T("Undo selected changes · %s", d.id)
+		s.Confirm = i18n.T("Undo selected changes")
 	case "import":
 		s.Source = i18n.T("%s · %s · settings v%d · database v%d", d.file, d.document.SourcePlatform, d.document.SettingsVersion, d.document.DatabaseVersion)
 		if slices.Contains(d.options.Sections, transfer.Dictionary) {

@@ -138,13 +138,18 @@ func TestRestoreReviewsDeletionAndAddress(t *testing.T) {
 	data := live.Clone()
 	data.Terms = []TermRow{exampleTerm("x", "Added")}
 	set(t, &data, rewrite, "new")
-	plan := previewed(t, live, exported(t, data, Source{}), Options{Policy: Remote})
+	other := before
+	other.Endpoint = "https://new.example/v1"
+	set(t, &data, "providers.llm", []settings.Provider{other})
+	sections := []string{Prompts, Dictionary, Services}
+	plan := previewed(t, live, exported(t, data, Source{Sections: sections}), Options{
+		Policy: Remote, Sections: sections, Vacant: func(string) bool { return true },
+		Approved: map[string]string{"llm.deepseek": other.Endpoint},
+	})
 	result, err := Commit(t.Context(), db, plan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := before
-	other.Endpoint = "https://new.example/v1"
 	other.Generation.ExtraBodyJSON = `{"local":"latest"}`
 	edit(t, db, func(d *Data) { set(t, d, "providers.llm", []settings.Provider{other}) })
 	undo := func(opts Options) Plan {

@@ -117,7 +117,16 @@ func TestSettingsTransferClientExchange(t *testing.T) {
 					t.Fatal("missing removal preview")
 				}
 				a.manageTransfer(settingsTransferIntent{Op: "confirm"})
-				if a.prefs.Features.Rewrite.Prompt != original || len(a.dv.list) != 0 || !slices.Equal(a.prefs.Audio.Devices, []string{mic}) {
+				want, terms := original, 0
+				if role == "win-return" {
+					// Both the reply and the additional term were created
+					// after receiving the first file and must survive undo.
+					want, terms = second, 1
+					if len(a.dv.list) != 1 || a.dv.list[0].Term != "Voxt win-return" {
+						t.Fatal("undo removed a later dictionary entry")
+					}
+				}
+				if a.prefs.Features.Rewrite.Prompt != want || len(a.dv.list) != terms || !slices.Equal(a.prefs.Audio.Devices, []string{mic}) {
 					t.Fatal("failed to restore", a.transferUI.status)
 				}
 			}

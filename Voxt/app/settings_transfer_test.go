@@ -86,14 +86,14 @@ func TestSettingsTransferUI(t *testing.T) {
 	if len(a.transferUI.history) != 1 {
 		t.Fatal(a.transferUI.status)
 	}
-	scrollSettingsToText(tt, "Review restore")
-	click(t, tt, "Review restore")
+	scrollSettingsToText(tt, "Review undo")
+	click(t, tt, "Review undo")
 	if a.transferUI.draft == nil {
 		t.Fatal("review did not open", a.transferUI.status)
 	}
 	frames(tt)
 	transferFrame(t, tt, "restore")
-	click(t, tt, "Restore this version")
+	click(t, tt, "Undo selected changes")
 	if a.prefs.Features.Rewrite.Prompt != "Local text." {
 		t.Fatal("undo failed", a.transferUI.status, a.transferUI.draft != nil, a.transferUI.busy, a.settingsOpen)
 	}
@@ -381,12 +381,12 @@ func TestSettingsTransferChineseReview(t *testing.T) {
 	}
 	scrollSettingsToText(tt, "版本历史")
 	click(t, tt, "版本历史")
-	scrollSettingsToText(tt, "预览恢复")
-	click(t, tt, "预览恢复")
+	scrollSettingsToText(tt, "预览撤销")
+	click(t, tt, "预览撤销")
 	frames(tt)
 	transferFrame(t, tt, "restore-zh")
-	scrollSettingsToText(tt, "恢复此版本")
-	click(t, tt, "恢复此版本")
+	scrollSettingsToText(tt, "撤销所选更改")
+	click(t, tt, "撤销所选更改")
 	if a.prefs.Features.Rewrite.Prompt != "改写时保留原文段落。" {
 		t.Fatal("restore", a.transferUI.status)
 	}

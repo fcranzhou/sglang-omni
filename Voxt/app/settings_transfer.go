@@ -121,7 +121,7 @@ func transferSettings(c *ui.Context, s *settingsTransferViewState, actions setti
 		for _, v := range s.History {
 			ui.Row(c.Key("xf-history-" + v.Key)).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, v.Title).Grow(1)
-				if ui.Button(c.Key("xf-restore-"+v.Key), i18n.T("Review restore")).Disabled(s.Busy).Clicked() {
+				if ui.Button(c.Key("xf-restore-"+v.Key), i18n.T("Review undo")).Disabled(s.Busy || !s.Selected).Clicked() {
 					send("restore", v.Key, "")
 				}
 			})

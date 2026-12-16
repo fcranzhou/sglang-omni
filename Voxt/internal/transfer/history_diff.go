@@ -10,20 +10,48 @@ import (
 
 // Restore through the same service allowlist as import. Do not put old
 // advanced JSON or an old App ID back onto a newly configured account.
-func (b *builder) restoreServices(src *local) {
+func (b *builder) restoreServices(src, applied *local) {
 	for _, ns := range []string{"llm", "asr"} {
 		path := "providers." + ns
 		live := as[[]object](get(b.l.root, path))
 		saved := as[[]object](get(src.root, path))
+		written := as[[]object](get(applied.root, path))
+		canUndo := func(id string, original, current object) bool {
+			var after object
+			if n := objectAt(written, id); n >= 0 {
+				after = written[n]
+			}
+			if equalValue(marshal(original), marshal(after)) || equalValue(marshal(original), marshal(current)) {
+				return false
+			}
+			if equalValue(marshal(after), marshal(current)) {
+				return true
+			}
+			// Updating a service retains local advanced settings. Removing
+			// one would discard those edits, so require an exact match.
+			if original != nil && current != nil && after != nil {
+				got, ok := portableProvider(ns, as[settings.Provider](marshal(current)))
+				want, known := portableProvider(ns, as[settings.Provider](marshal(after)))
+				if ok && known && bytes.Equal(marshal(got), marshal(want)) {
+					return true
+				}
+			}
+			b.keepLater(Services, "provider", ns+"."+id)
+			return false
+		}
 		for _, row := range saved {
 			p := as[settings.Provider](marshal(row))
 			id := ns + "." + p.ID
 			n := objectAt(live, p.ID)
+			var now object
+			if n >= 0 {
+				now = live[n]
+			}
+			if !canUndo(p.ID, row, now) {
+				continue
+			}
 			var current Item
 			if n >= 0 {
-				if bytes.Equal(marshal(live[n]), marshal(row)) {
-					continue
-				}
 				old, ok := portableProvider(ns, as[settings.Provider](marshal(live[n])))
 				if ok {
 					current = Item{Kind: "provider", ID: id, Value: marshal(old)}
@@ -46,7 +74,7 @@ func (b *builder) restoreServices(src *local) {
 		// credential or local-only advanced settings.
 		for _, row := range live {
 			p := as[settings.Provider](marshal(row))
-			if objectAt(saved, p.ID) >= 0 {
+			if objectAt(saved, p.ID) >= 0 || !canUndo(p.ID, nil, row) {
 				continue
 			}
 			id := ns + "." + p.ID
@@ -66,10 +94,13 @@ func (b *builder) restoreServices(src *local) {
 	}
 }
 
-// A local version is a snapshot, not an additive import. Show deletions
-// explicitly and compare by stable local IDs, including renamed terms.
-func (p *Plan) restoreDiff() error {
-	which := Source{Sections: slices.DeleteFunc(slices.Clone(Sections), func(k string) bool { return k == Services })}
+// Show deletions explicitly and compare by stable local IDs. Service changes
+// already include the proof of approval from restoreServices.
+func (p *Plan) restoreDiff(sections []string) error {
+	which := Source{Sections: slices.DeleteFunc(slices.Clone(sections), func(k string) bool { return k == Services })}
+	if len(which.Sections) == 0 {
+		return nil
+	}
 	a, err := Export(p.Before, which)
 	if err != nil {
 		return err

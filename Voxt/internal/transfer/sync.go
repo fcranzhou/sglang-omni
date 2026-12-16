@@ -377,7 +377,6 @@ func (w *work) run(ctx context.Context, db string) error {
 			return nil
 		}
 	}
-	previous := s.LastConfig
 	s.LastConfig = plan.After
 	s.Sections = slices.Clone(req.Options.Sections)
 	s.Counter++
@@ -402,13 +401,6 @@ func (w *work) run(ctx context.Context, db string) error {
 		}
 		if err != nil {
 			return rollback(err)
-		}
-	} else if previous.Version != 0 && len(output) > 0 && fingerprint(previous) != fingerprint(raw) {
-		if w.result.Backup, err = archive(w.dir, w.key, previous); err != nil {
-			return rollback(err)
-		}
-		if err := trim(w.dir); err != nil {
-			w.result.Warning = "history-cleanup"
 		}
 	}
 	if err := savePrivate(w.dir, w.state, w.key, s); err != nil {

@@ -15,7 +15,7 @@ Open **Settings → Storage → Manage sync…**. Use **Import settings…** to 
 2. Check the contents of the selected categories, especially free text. A prompt or snippet may contain personal information. Enter a strong transfer password and choose **Export settings…**. A blank password creates a **readable JSON file**. A full library backup is **always unencrypted** and contains private history.
 3. Move the file to the receiving device. Send the password separately. Open **Manage sync…**, select the categories to bring in, enter the password if needed and choose **Import settings…**.
 4. Compare each conflict and choose **Keep local** or **Use incoming**. Check the skipped items and mappings. If the file or the destination data changed during review, preview it again. **Cancel** leaves the library unchanged.
-5. Choose **Apply settings**. Review the result before continuing on another computer. To undo a change, open **Version history**, choose **Review restore** and check what will change. A restore can replace later edits to portable fields. Up to ten local restore points are kept.
+5. Choose **Apply settings**. To reverse an import or a received change, select the categories, open **Version history** and choose **Review undo**. Review any deletions and skipped items before choosing **Undo selected changes**. An undo only reverses values that still match what the operation wrote. Later edits and unrelated additions stay on this device. A send alone creates no undo entry. Voxt keeps up to ten local restore points. Older snapshots without a record of the applied values cannot be undone safely.
 
 ![Category selection and file transfer](screenshots/settings-transfer.png)
 

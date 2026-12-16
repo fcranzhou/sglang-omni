@@ -13,8 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sgl-project/sglang-omni/Voxt/internal/appctx"
-	"github.com/sgl-project/sglang-omni/Voxt/internal/snippet"
 	"github.com/sgl-project/sglang-omni/Voxt/internal/store/sqlitestore"
 )
 
@@ -156,14 +154,23 @@ func History(db string) ([]Version, error) {
 	return out, err
 }
 
-func archive(dir string, key []byte, before Data) (string, error) {
+// A legacy snapshot has only Data. Without the result of the original
+// operation there is no safe way to distinguish later local edits.
+type undoRecord struct {
+	Data
+	Applied *Data
+}
+
+var ErrLegacyUndo = errors.New("this older restore point has no record of what changed")
+
+func archive(dir string, key []byte, before, after Data) (string, error) {
 	name := time.Now().UTC().Format("20060102T150405.000000000Z") + "-" + randomID()[:8] + ".undo"
-	if err := savePrivate(dir, name, key, before); err != nil {
+	if err := savePrivate(dir, name, key, undoRecord{before, &after}); err != nil {
 		return "", err
 	}
-	var verify Data
+	var verify undoRecord
 	err := loadPrivate(dir, name, key, &verify)
-	if err == nil && fingerprint(before) != fingerprint(verify) {
+	if err == nil && (verify.Applied == nil || fingerprint(before) != fingerprint(verify.Data) || fingerprint(after) != fingerprint(*verify.Applied)) {
 		err = errors.New("backup verification failed")
 	}
 	if err != nil {
@@ -227,7 +234,7 @@ func commit(ctx context.Context, db, dir string, key []byte, p Plan) (Result, er
 	if len(marshal(p.After)) > MaxBytes*2 {
 		return result, errors.New("merged configuration is too large")
 	}
-	id, err := archive(dir, key, p.Before)
+	id, err := archive(dir, key, p.Before, p.After)
 	if err != nil {
 		return result, err
 	}
@@ -242,21 +249,33 @@ func commit(ctx context.Context, db, dir string, key []byte, p Plan) (Result, er
 	return result, nil
 }
 
-// Restore only portable fields in the settings document. An old snapshot
-// must never roll back today's local microphone, paths or privacy choices.
+// RestorePlan reverses only selected changes still present in the library.
 func RestorePlan(ctx context.Context, db, id string, opt Options) (Plan, error) {
 	if !historyName.MatchString(id) {
 		return Plan{}, errors.New("invalid version")
 	}
-	var old Data
+	if opt.Sections == nil {
+		opt.Sections = Sections
+	}
+	if err := validateSections(opt.Sections); err != nil {
+		return Plan{}, err
+	}
+	var old undoRecord
 	if err := locked(db, func(dir string, key []byte) error { return loadPrivate(dir, id, key, &old) }); err != nil {
 		return Plan{}, err
+	}
+	if old.Applied == nil {
+		return Plan{}, ErrLegacyUndo
 	}
 	live, err := Read(ctx, db)
 	if err != nil {
 		return Plan{}, err
 	}
-	src, err := readLocal(old)
+	src, err := readLocal(old.Data)
+	if err != nil {
+		return Plan{}, err
+	}
+	applied, err := readLocal(*old.Applied)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -264,36 +283,19 @@ func RestorePlan(ctx context.Context, db, id string, opt Options) (Plan, error) 
 	if err != nil {
 		return Plan{}, err
 	}
-	if old.Version != live.Version || src.version != dst.version {
+	if old.Version != live.Version || old.Applied.Version != live.Version || src.version != dst.version || applied.version != dst.version {
 		return Plan{}, errors.New("cannot restore across a database upgrade")
 	}
-	for k, f := range fields {
-		if f.min <= src.version {
-			dst.set(k, get(src.root, k))
-		}
-	}
-	for _, k := range keyPaths {
-		dst.set(k, get(src.root, k))
-	}
 	b := &builder{l: dst, opt: opt}
-	b.restoreServices(src)
-	dst.data.Terms = old.Terms
-	dst.data.Profiles = old.Profiles
-	for _, k := range []string{appctx.Key, snippet.Key} {
-		if v, ok := old.Docs[k]; ok {
-			dst.data.Docs[k] = v
-		} else {
-			delete(dst.data.Docs, k)
-		}
-	}
+	b.undoChanges(src, applied)
 	after, err := dst.finish()
 	if err != nil {
 		return Plan{}, err
 	}
 	p := Plan{Before: live, After: after, Changes: b.plan.Changes, vacant: opt.Vacant, recheck: b.plan.recheck}
-	if err := p.restoreDiff(); err != nil {
+	if err := p.restoreDiff(opt.Sections); err != nil {
 		return Plan{}, err
 	}
-	p.sign(id)
+	p.sign(digest(marshal([]any{id, opt.Sections})))
 	return p, nil
 }
