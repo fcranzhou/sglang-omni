@@ -125,7 +125,7 @@ func TestSelectiveOfficialAndJSONImport(t *testing.T) {
 	})
 	src := Source{Platform: "macos", Version: "2.2.0", Sections: Sections}
 	doc := exported(t, mustRead(t, mac), src)
-	raw, err := Encode(doc, nil)
+	raw, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestSelectiveOfficialAndJSONImport(t *testing.T) {
 	if err := datadir.ExportLibrary(ctx, filepath.Dir(mac), library); err != nil {
 		t.Fatal(err)
 	}
-	libDoc, err := ReadFile(ctx, library, nil, src)
+	libDoc, err := ReadUnencryptedFile(ctx, library, src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +314,7 @@ func TestProtocolAuthentication(t *testing.T) {
 	}
 	raw := marshal(doc)
 	for _, extra := range []string{`"formatVersion":1,`, `"unknown":true,`} {
-		if _, err := Decode(append([]byte("{"+extra), raw[1:]...), nil); err == nil {
+		if _, err := decodeDocument(append([]byte("{"+extra), raw[1:]...)); err == nil {
 			t.Error("accepted", extra)
 		}
 	}
@@ -329,7 +329,7 @@ func TestProtocolAuthentication(t *testing.T) {
 		bad := doc
 		bad.Sections = Sections
 		bad.Items = []Item{it}
-		if _, err := Decode(marshal(bad), nil); err == nil {
+		if _, err := decodeDocument(marshal(bad)); err == nil {
 			t.Error("bad record accepted", it.Key())
 		}
 	}

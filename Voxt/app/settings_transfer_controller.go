@@ -38,13 +38,13 @@ type transferController struct {
 }
 
 type transferDraft struct {
-	kind, file, id string
-	document       transfer.Document
-	plan           transfer.Plan
-	options        transfer.Options
-	sync           transfer.SyncResult
-	pass           []byte
-	valid          bool
+	kind, file, id     string
+	document           transfer.Document
+	plan               transfer.Plan
+	options            transfer.Options
+	sync               transfer.SyncResult
+	pass               []byte
+	valid, unencrypted bool
 }
 
 func (a *app) transferPath() string { return filepath.Join(a.dataDir(), transfer.DBName) }
@@ -168,6 +168,10 @@ func (a *app) manageTransfer(in settingsTransferIntent) {
 	if x.stopPending && in.Op != "open" && in.Op != "close" && in.Op != "stop" {
 		return
 	}
+	if (in.Op == "export" || in.Op == "import") && (len(in.Password) < 8 || len(in.Password) > 1024) {
+		x.message("", transfer.ErrPassword)
+		return
+	}
 	x.defaults()
 	switch in.Op {
 	case "open":
@@ -216,8 +220,13 @@ func (a *app) manageTransfer(in settingsTransferIntent) {
 	case "export":
 		name := "Voxt-" + time.Now().Format("2006-01-02") + ".voxtsettings"
 		chooseExportFile(a, i18n.T("Export settings…"), name, func(path string) { a.exportSettings(path, []byte(in.Password)) })
-	case "import":
-		chooseSettingsFile(a, func(path string) { a.importSettings(path, []byte(in.Password)) })
+	case "import", "import-unencrypted":
+		unencrypted := in.Op == "import-unencrypted"
+		if unencrypted && in.Password != "" {
+			x.message("", transfer.ErrUnencrypted)
+			return
+		}
+		chooseSettingsFile(a, func(path string) { a.importSettings(path, []byte(in.Password), unencrypted) })
 	case "history":
 		if len(x.history) > 0 {
 			x.history = nil
@@ -330,9 +339,10 @@ func (a *app) exportSettings(path string, pass []byte) {
 	})
 }
 
-func (a *app) importSettings(path string, pass []byte) {
+func (a *app) importSettings(path string, pass []byte, unencrypted bool) {
 	x := &a.transferUI
 	if x.busy {
+		clear(pass)
 		return
 	}
 	x.busy = true
@@ -341,13 +351,20 @@ func (a *app) importSettings(path string, pass []byte) {
 		defer clear(pass)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		doc, err := transfer.ReadFile(ctx, path, pass, transfer.Source{Sections: opt.Sections})
+		source := transfer.Source{Sections: opt.Sections}
+		var doc transfer.Document
+		var err error
+		if unencrypted && len(pass) == 0 {
+			doc, err = transfer.ReadUnencryptedFile(ctx, path, source)
+		} else {
+			doc, err = transfer.ReadFile(ctx, path, pass, source)
+		}
 		a.post(func() {
 			if err != nil {
 				x.message("", err)
 				return
 			}
-			a.reviewTransfer(transferDraft{kind: "import", file: filepath.Base(path), document: doc, options: opt})
+			a.reviewTransfer(transferDraft{kind: "import", file: filepath.Base(path), document: doc, options: opt, unencrypted: unencrypted})
 		})
 	})
 }

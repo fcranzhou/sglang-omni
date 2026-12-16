@@ -224,6 +224,7 @@ Meeting voiceprint matching on track failure	L	TestVoiceMatchingTrackFailure	non
 Selective settings import, preview and local undo	L	TestSettingsTransferUI	Native file pickers require a desktop
 Chinese settings conflict and restore controls	L	TestSettingsTransferChineseReview	none
 Encrypted settings exchange between clients	L	TestSettingsTransferClientExchange	none
+Separate confirmation for legacy unencrypted settings	L	TestSettingsTransferExplicitUnencryptedImport	none
 Folder sync, device selection and conflict review	L	TestSettingsTransferPeerCycle	A live cloud provider is checked separately
 Restart and removal of a saved sync password	L	TestSettingsTransferAuto	none
 Failed preference writes and password removal when disabling sync	L	TestSettingsTransferStopFailures	none

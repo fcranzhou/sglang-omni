@@ -60,11 +60,22 @@ func TestSettingsTransferUI(t *testing.T) {
 		t.Fatal("shortcut option was not selected", box, a.transferUI.config.Sections)
 	}
 	click(t, tt, "Export settings…")
+	if _, err := os.Stat(file); !os.IsNotExist(err) || !a.transferUI.warning {
+		t.Fatal("export without a password must stop before writing")
+	}
+	const testPass = "synthetic-UI-password"
+	a.storageState.transferPassword = testPass
+	click(t, tt, "Export settings…")
 	data, err := os.ReadFile(file)
-	if err != nil || !bytes.Contains(data, []byte("Keep technical terms.")) || !bytes.Contains(data, []byte("shortcuts")) {
-		t.Fatal("export result", err, a.transferUI.status, "prompt present", bytes.Contains(data, []byte("Keep technical terms.")), "shortcut section present", bytes.Contains(data, []byte("shortcuts")))
+	if err != nil || bytes.Contains(data, []byte("Keep technical terms.")) || bytes.Contains(data, []byte("shortcuts")) || a.storageState.transferPassword != "" {
+		t.Fatal("export must be encrypted", err, a.transferUI.status)
+	}
+	doc, err := transfer.Decode(data, []byte(testPass))
+	if err != nil || !slices.Contains(doc.Sections, transfer.Shortcuts) {
+		t.Fatal("missing shortcuts in encrypted export", err)
 	}
 	a.updateSettings(func(s *settings.Settings) { s.Features.Rewrite.Prompt = "Local text." })
+	a.storageState.transferPassword = testPass
 	click(t, tt, "Import settings…")
 	if !has(tt, "Keep local") || !has(tt, "Use incoming") || a.transferUI.draft == nil || a.transferUI.draft.valid {
 		t.Fatal(firstTexts(tt))
@@ -111,6 +122,48 @@ func TestSettingsTransferUI(t *testing.T) {
 	transferFrame(t, tt, "zh")
 }
 
+func TestSettingsTransferExplicitUnencryptedImport(t *testing.T) {
+	a, _, tt := newTestApp(t)
+	tt.SetSize(windowWidth, 720)
+	file := filepath.Join(t.TempDir(), "legacy.voxtsettings")
+	oldOpen := chooseSettingsFile
+	chooseSettingsFile = func(_ *app, then func(string)) { then(file) }
+	t.Cleanup(func() { chooseSettingsFile = oldOpen })
+	a.updateSettings(func(s *settings.Settings) { s.Features.Rewrite.Prompt = "from a legacy file" })
+	src, err := transfer.Read(t.Context(), a.transferPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := transfer.Export(src, transfer.Source{Sections: []string{transfer.Prompts}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.updateSettings(func(s *settings.Settings) { s.Features.Rewrite.Prompt = "keep locally" })
+	a.navigate("/settings/storage")
+	click(t, tt, "Manage sync…")
+	a.storageState.transferPassword = "synthetic-passphrase"
+	click(t, tt, "Import settings…")
+	if a.transferUI.draft != nil || !a.transferUI.warning || a.storageState.transferPassword != "" {
+		t.Fatal("accepted a readable file where encrypted input was required")
+	}
+	scrollSettingsToText(tt, "Import unencrypted…")
+	click(t, tt, "Import unencrypted…")
+	if a.transferUI.draft == nil || !strings.Contains(a.transferViewState().Source, "Unencrypted file") {
+		t.Fatal("missing explicit warning in preview", a.transferUI.status)
+	}
+	a.manageTransfer(settingsTransferIntent{Op: "cancel"})
+	if a.prefs.Features.Rewrite.Prompt != "keep locally" || a.transferUI.draft != nil {
+		t.Fatal("cancelled preview affected settings")
+	}
+}
+
 func TestSettingsTransferRefresh(t *testing.T) {
 	a, _, _ := newTestApp(t)
 	ctx := t.Context()
@@ -129,11 +182,11 @@ func TestSettingsTransferRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(t.TempDir(), "sample.voxtsettings")
-	if err := transfer.WriteFile(file, doc, nil); err != nil {
+	if err := transfer.WriteFile(file, doc, []byte("test-file-password")); err != nil {
 		t.Fatal(err)
 	}
 	a.manageTransfer(settingsTransferIntent{Op: "open"})
-	a.importSettings(file, nil)
+	a.importSettings(file, []byte("test-file-password"), false)
 	if err := transfer.WriteFile(file, doc, []byte("changed-after-preview")); err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +194,7 @@ func TestSettingsTransferRefresh(t *testing.T) {
 	if !a.transferUI.warning || len(a.aeRules.Groups) != 0 || len(a.dv.list) != 0 || len(a.snip.list.Snippets) != 0 {
 		t.Fatal("applied a stale file preview", a.transferUI.status)
 	}
-	a.importSettings(file, []byte("changed-after-preview"))
+	a.importSettings(file, []byte("changed-after-preview"), false)
 	a.manageTransfer(settingsTransferIntent{Op: "confirm"})
 	if len(a.aeRules.Groups) != 1 || len(a.aeBook.get().Groups) != 1 || len(a.dv.list) != 1 || len(a.snip.list.Snippets) != 1 {
 		t.Fatal("missing live state", a.transferUI.status)
@@ -293,10 +346,10 @@ func TestSettingsTransferBatchReview(t *testing.T) {
 	}
 	a.manageTransfer(settingsTransferIntent{Op: "open"})
 	file := filepath.Join(t.TempDir(), "batch.voxtsettings")
-	if err := transfer.WriteFile(file, doc, nil); err != nil {
+	if err := transfer.WriteFile(file, doc, []byte("test-file-password")); err != nil {
 		t.Fatal(err)
 	}
-	a.importSettings(file, nil)
+	a.importSettings(file, []byte("test-file-password"), false)
 	v := a.transferViewState()
 	if !v.Bulk || !v.Next || v.CanApply || !v.Changes[0].Conflict || !v.Changes[1].Conflict {
 		t.Fatal("conflicts did not come first")
@@ -366,8 +419,10 @@ func TestSettingsTransferChineseReview(t *testing.T) {
 	click(t, tt, "管理同步…")
 	frames(tt)
 	transferFrame(t, tt, "default-zh")
+	a.storageState.transferPassword = "test-prompt-password"
 	click(t, tt, "导出配置…")
 	a.updateSettings(func(s *settings.Settings) { s.Features.Rewrite.Prompt = "改写时保留原文段落。" })
+	a.storageState.transferPassword = "test-prompt-password"
 	click(t, tt, "导入配置…")
 	if !has(tt, "使用传入版本") || !has(tt, "保留本机") {
 		t.Fatal("conflict not visible", a.transferUI.status)

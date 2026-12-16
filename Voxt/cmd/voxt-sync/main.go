@@ -29,8 +29,8 @@ const help = `Voxt Sync 1
   preview  --in FILE                   preview .voxtlibrary or .voxtsettings
   import   --in FILE --expect TOKEN    commit the reviewed preview
   history                              list local restore points
-  restore  --id ID [--expect TOKEN]    preview, then restore
-  backup   --out FILE.voxtlibrary      full library including private history
+  restore  --id ID [--expect TOKEN]    preview, then undo selected changes
+  backup   --out FILE.voxtlibrary      unencrypted library with private history
   sync     --folder DIR --mode both|send|receive [--preview] [--watch]
 
   --db PATH            default is Voxt's configured database
@@ -46,15 +46,17 @@ const help = `Voxt Sync 1
   --model asr.ID=LOCAL_ID choose a locally installed model (repeatable)
   --ignore DEVICE_ID      ignore a peer (repeatable)
   --password-file PATH    single-line passphrase, or "-" for stdin
+  --read-unencrypted      read a trusted legacy JSON file or library backup
   --replace               replace an existing export after explicit review
 
-An omitted password exports readable JSON. Sync always requires a password.
+Settings exports and folder sync always require a password.
+With --read-unencrypted, a password is allowed only for a new encrypted export.
 Close Voxt before writing to its database. Never sync the database folder.
 Preview output can contain private prompts, snippets and vocabulary.`
 
 type args struct {
 	command, db, in, out, id, expect, passwordFile, folder, mode, sections, platform, version string
-	watch, preview, replace                                                                   bool
+	watch, preview, replace, readUnencrypted                                                  bool
 	options                                                                                   transfer.Options
 	ignored                                                                                   []string
 }
@@ -83,6 +85,7 @@ func parse(argv []string) (args, error) {
 	f.BoolVar(&a.watch, "watch", false, "")
 	f.BoolVar(&a.preview, "preview", false, "")
 	f.BoolVar(&a.replace, "replace", false, "")
+	f.BoolVar(&a.readUnencrypted, "read-unencrypted", false, "")
 	a.options.Choices = map[string]string{}
 	a.options.Available = map[string]string{}
 	a.options.Approved = map[string]string{}
@@ -124,6 +127,14 @@ func parse(argv []string) (args, error) {
 	}
 	if a.preview && a.command != "sync" {
 		return a, errors.New("use the preview command for manual transfers")
+	}
+	if a.readUnencrypted {
+		if a.in == "" || !slices.Contains([]string{"preview", "import", "inspect", "export"}, a.command) {
+			return a, errors.New("--read-unencrypted requires an input file")
+		}
+		if a.passwordFile != "" && a.command != "export" {
+			return a, errors.New("cannot use a password to read an unencrypted file")
+		}
 	}
 	switch a.sections {
 	case "":
@@ -290,10 +301,22 @@ func run(ctx context.Context, argv []string, stdin io.Reader, out, stderr io.Wri
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
 	src := transfer.Source{Platform: a.platform, Version: a.version, Sections: a.options.Sections, Profile: a.options.Profile}
-	readFile := func() (transfer.Document, error) { return transfer.ReadFile(ctx, a.in, pw, src) }
+	readFile := func() (transfer.Document, error) {
+		if a.readUnencrypted {
+			return transfer.ReadUnencryptedFile(ctx, a.in, src)
+		}
+		doc, err := transfer.ReadFile(ctx, a.in, pw, src)
+		if errors.Is(err, transfer.ErrUnencrypted) {
+			return doc, errors.New("only open a trusted unencrypted file with --read-unencrypted")
+		}
+		return doc, err
+	}
 	var plan transfer.Plan
 	switch a.command {
 	case "inspect", "export":
+		if a.command == "export" && len(pw) == 0 {
+			return errors.New("settings exports require --password-file")
+		}
 		var doc transfer.Document
 		if a.in != "" {
 			doc, err = readFile()

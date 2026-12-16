@@ -40,7 +40,7 @@ func selfTest(ctx context.Context, out io.Writer) (err error) {
 	if err := datadir.ExportLibrary(ctx, filepath.Dir(source), library); err != nil {
 		return fmt.Errorf("online backup: %w", err)
 	}
-	doc, err := transfer.ReadFile(ctx, library, nil, transfer.Source{})
+	doc, err := transfer.ReadUnencryptedFile(ctx, library, transfer.Source{})
 	if err != nil {
 		return fmt.Errorf("read library: %w", err)
 	}
@@ -63,7 +63,7 @@ func selfTest(ctx context.Context, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	if b, err := transfer.Encode(doc, nil); err != nil || bytes.Contains(b, []byte("source-mic")) {
+	if b, err := json.Marshal(doc); err != nil || bytes.Contains(b, []byte("source-mic")) {
 		return errors.New("settings projection failed")
 	}
 	plan, err := transfer.Preview(live, doc, transfer.Options{})

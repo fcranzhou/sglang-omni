@@ -268,8 +268,23 @@ func Read(ctx context.Context, path string) (Data, error) {
 	return raw, nil
 }
 
+var ErrUnencrypted = errors.New("unencrypted input requires an explicit unencrypted import")
+
 func ReadFile(ctx context.Context, path string, password []byte, sel Source) (Document, error) {
+	return readSettingsFile(ctx, path, password, sel, false)
+}
+
+// ReadUnencryptedFile is for explicit recovery of a legacy settings file
+// or a library. It cannot silently ignore an entered password.
+func ReadUnencryptedFile(ctx context.Context, path string, sel Source) (Document, error) {
+	return readSettingsFile(ctx, path, nil, sel, true)
+}
+
+func readSettingsFile(ctx context.Context, path string, password []byte, sel Source, unencrypted bool) (Document, error) {
 	if strings.EqualFold(filepath.Ext(path), ".voxtlibrary") {
+		if !unencrypted {
+			return Document{}, ErrUnencrypted
+		}
 		raw, sum, err := datadir.ReadLibraryConfiguration(ctx, path)
 		if err != nil {
 			return Document{}, err
@@ -285,7 +300,15 @@ func ReadFile(ctx context.Context, path string, password []byte, sel Source) (Do
 	if err != nil {
 		return Document{}, err
 	}
-	doc, err := Decode(b, password)
+	var doc Document
+	if unencrypted {
+		if bytes.HasPrefix(b, []byte(magic)) {
+			return Document{}, ErrPassword
+		}
+		doc, err = decodeDocument(b)
+	} else {
+		doc, err = Decode(b, password)
+	}
 	doc.inputPath, doc.inputHash = path, digest(b)
 	return doc, err
 }
@@ -343,9 +366,6 @@ func Encode(doc Document, password []byte) ([]byte, error) {
 	if len(b) > MaxBytes {
 		return nil, errors.New("configuration is too large")
 	}
-	if len(password) == 0 {
-		return b, nil
-	}
 	return seal(b, password)
 }
 
@@ -353,13 +373,17 @@ func Decode(b, password []byte) (Document, error) {
 	if len(b) > MaxBytes*2 {
 		return Document{}, errors.New("configuration is too large")
 	}
-	if bytes.HasPrefix(b, []byte(magic)) {
-		var err error
-		b, err = unseal(b, password)
-		if err != nil {
-			return Document{}, err
-		}
+	if !bytes.HasPrefix(b, []byte(magic)) {
+		return Document{}, ErrUnencrypted
 	}
+	raw, err := unseal(b, password)
+	if err != nil {
+		return Document{}, err
+	}
+	return decodeDocument(raw)
+}
+
+func decodeDocument(b []byte) (Document, error) {
 	if len(b) > MaxBytes {
 		return Document{}, errors.New("configuration is too large")
 	}

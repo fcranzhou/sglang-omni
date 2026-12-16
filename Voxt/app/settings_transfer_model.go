@@ -18,6 +18,8 @@ func transferError(err error) string {
 		return i18n.T("Choose an available sync folder separate from the Voxt data folder.")
 	case errors.Is(err, transfer.ErrPassword):
 		return i18n.T("Check the password or the file. An encrypted file needs at least 8 password bytes.")
+	case errors.Is(err, transfer.ErrUnencrypted):
+		return i18n.T("This file is not encrypted. Only use Import unencrypted if you trust its source.")
 	case errors.Is(err, transfer.ErrStale), errors.Is(err, sqlitestore.ErrChanged):
 		return i18n.T("The data changed. Open a fresh preview before applying.")
 	case errors.Is(err, transfer.ErrBusy):
@@ -206,6 +208,9 @@ func (a *app) transferViewState() *settingsTransferViewState {
 		s.Confirm = i18n.T("Undo selected changes")
 	case "import":
 		s.Source = i18n.T("%s · %s · settings v%d · database v%d", d.file, d.document.SourcePlatform, d.document.SettingsVersion, d.document.DatabaseVersion)
+		if d.unencrypted {
+			s.Source = i18n.T("Unencrypted file · %s", s.Source)
+		}
 		if slices.Contains(d.options.Sections, transfer.Dictionary) {
 			s.Profiles = append([]string{i18n.T("All dictionaries")}, d.document.ProfileNames()...)
 			s.Profile = d.options.Profile

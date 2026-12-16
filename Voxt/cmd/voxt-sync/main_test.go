@@ -158,16 +158,17 @@ func TestCLIRejectsReplacingAnExport(t *testing.T) {
 	if err := os.WriteFile(f, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := []string{"export", "--db", db, "--out", f}
-	if err := run(t.Context(), cmd, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
+	cmd := []string{"export", "--db", db, "--out", f, "--password-file", "-"}
+	const pass = "synthetic-export"
+	if err := run(t.Context(), cmd, strings.NewReader(pass), &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
 		t.Fatal("overwrote existing file")
 	}
 	got, err := os.ReadFile(f)
 	if err != nil || string(got) != "keep" {
 		t.Fatal("lost prior export", err)
 	}
-	invoke(t, "", append(cmd, "--replace")...)
-	if b, err := os.ReadFile(f); err != nil || !json.Valid(b) {
+	invoke(t, pass, append(cmd, "--replace")...)
+	if _, err := transfer.ReadFile(t.Context(), f, []byte(pass), transfer.Source{}); err != nil {
 		t.Fatal("explicit replace", err)
 	}
 }

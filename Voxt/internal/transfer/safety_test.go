@@ -113,7 +113,7 @@ func TestPolicyAndSelectiveProjection(t *testing.T) {
 		strings.Replace(raw, `"settingsVersion":8`, `"settingsVersion":9`, 1),
 		raw + "{}",
 	} {
-		if _, err := Decode([]byte(bad), nil); err == nil {
+		if _, err := decodeDocument([]byte(bad)); err == nil {
 			t.Error("ambiguous or newer protocol accepted")
 		}
 	}

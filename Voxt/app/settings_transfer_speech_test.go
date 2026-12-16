@@ -58,7 +58,7 @@ func TestSettingsTransferLocalSpeech(t *testing.T) {
 	}
 	a.manageTransfer(settingsTransferIntent{Op: "open"})
 	a.transferUI.config.Sections = sections
-	a.importSettings(path, []byte("synthetic-test-password"))
+	a.importSettings(path, []byte("synthetic-test-password"), false)
 	if a.transferUI.draft != nil && !a.transferUI.draft.valid {
 		a.manageTransfer(settingsTransferIntent{Op: "remote-all"})
 	}

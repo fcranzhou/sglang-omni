@@ -5,15 +5,15 @@ Open **Settings → Storage → Manage sync…**. Use **Import settings…** to 
 | Goal | File | What happens on the receiving computer |
 | --- | --- | --- |
 | Copy selected settings once | `.voxtsettings` | Review the differences, resolve conflicts and apply the selected changes. |
-| Recover settings from a library | `.voxtlibrary` via **Import settings…** | Voxt reads a private copy and previews just the selected settings. |
+| Recover settings from a library | `.voxtlibrary` via **Import unencrypted…** | Voxt reads a private copy and previews just the selected settings. |
 | Restore the whole library | `.voxtlibrary` via **Full library backup and restore** | Voxt replaces history, meetings, dictionaries and shared settings on restart. It keeps local device, privacy and provider preferences and stops sync. |
 | Keep selected categories in sync | One encrypted `.voxtsync` snapshot per sending device | Voxt checks a folder that you share between devices. It merges independent edits and asks you to resolve conflicts. |
 
 ## Copy settings once
 
 1. On the source device, select the categories you want. The defaults include prompts and speech context, language and cleanup preferences, dictionaries, app and website rules, and snippets. You can also select interface preferences, services without keys, model choices and shortcuts.
-2. Check the contents of the selected categories, especially free text. A prompt or snippet may contain personal information. Enter a strong transfer password and choose **Export settings…**. A blank password creates a **readable JSON file**. A full library backup is **always unencrypted** and contains private history.
-3. Move the file to the receiving device. Send the password separately. Open **Manage sync…**, select the categories to bring in, enter the password if needed and choose **Import settings…**.
+2. Check prompts and snippets for private text. Enter a strong, unique transfer password and choose **Export settings…**. All new settings exports require encryption. A full library backup is **unencrypted** and contains private history. Keep it in protected storage.
+3. Move the file to the receiving device and send the password separately. Open **Manage sync…**, select categories, enter the password and choose **Import settings…**. To recover from a trusted older JSON file or a library backup, leave the password empty and choose **Import unencrypted…** instead. Review the unencrypted file warning.
 4. Compare each conflict and choose **Keep local** or **Use incoming**. Check the skipped items and mappings. If the file or the destination data changed during review, preview it again. **Cancel** leaves the library unchanged.
 5. Choose **Apply settings**. To reverse an import or a received change, select the categories, open **Version history** and choose **Review undo**. Review any deletions and skipped items before choosing **Undo selected changes**. An undo only reverses values that still match what the operation wrote. Later edits and unrelated additions stay on this device. A send alone creates no undo entry. Voxt keeps up to ten local restore points. Older snapshots without a record of the applied values cannot be undone safely.
 
@@ -40,6 +40,8 @@ A local recovery key lives alongside the private recovery data. Protect that dir
 From `Voxt/`, build the standalone tool with `go build -o ./build/voxt-sync ./cmd/voxt-sync`. Use the MyGo SQLite library for your platform as described in [Development](development.md). The Windows CLI builds separately from the desktop client. It does not install a Windows GUI or speech runtime. The CLI skips provider address changes on systems where it cannot verify credential absence.
 
 Run `./build/voxt-sync --help` for all options. Quit Voxt before using the CLI to write a database. Use `--db` to point at a disposable copy for testing. Omit `--db` only when you intend to use the configured library. To supply a password via standard input, pass `--password-file -`. Preview output can contain private text.
+
+For an older readable file or a library backup, specify `--read-unencrypted` on preview and import. To convert a trusted readable file, use `export --in old.voxtsettings --read-unencrypted --out new.voxtsettings --password-file -`. The password protects the new file. The original remains readable.
 
 ```sh
 ./build/voxt-sync selftest

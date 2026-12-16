@@ -251,7 +251,16 @@ def verify_pair(cli, root, src, dst):
         "failed import mutated destination",
     )
     plan = call(cli, target, "preview", *args, **sealed)
-    from_library = call(cli, target, "preview", "--in", library, "--resolve", "remote")
+    from_library = call(
+        cli,
+        target,
+        "preview",
+        "--in",
+        library,
+        "--read-unencrypted",
+        "--resolve",
+        "remote",
+    )
     require(plan["changes"] == from_library["changes"], "settings and library differ")
     require("private-" not in json.dumps(plan), "local settings in review")
     result = call(cli, target, "import", *args, "--expect", plan["token"], **sealed)
